@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Control de herramientas · Salón del Reino</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#EEF2F8;--card:#fff;--ink:#1d2433;--mut:#5f6b80;--brand:#2F5597;--pale:#EAF0F8;--line:#d9e0ec;--ok:#1e7a46;--okbg:#d9f2e3;--warn:#8a5a00;--warnbg:#ffefc7;--bad:#a3262b;--badbg:#fddadb;--field:#f6f8fc;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2232;--ink:#e8edf6;--mut:#9aa7bd;--brand:#6f9be0;--pale:#222d44;--line:#2c3850;--ok:#7fe0a5;--okbg:#17382a;--warn:#ffd27a;--warnbg:#3b2f10;--bad:#ff9a9e;--badbg:#431c1e;--field:#141b29;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:90px}
+header{background:#2F5597;color:#fff;padding:calc(22px + env(safe-area-inset-top,0px)) 18px 62px}
+header h1{font:700 22px/1.2 Poppins,system-ui,sans-serif;margin:0 0 4px}
+header p{margin:0;opacity:.85;font-size:13px}
+main{max-width:720px;margin:-44px auto 0;padding:0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border-radius:14px;padding:12px 8px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stat b{display:block;font:700 26px/1.1 Poppins,sans-serif;color:var(--brand)}
+.stat span{font-size:12px;color:var(--mut)}
+.tabs{display:flex;background:var(--card);border-radius:14px;padding:4px;margin:12px 0 0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tab{flex:1;border:0;background:transparent;color:var(--mut);font:600 14px system-ui,sans-serif;padding:11px 6px;border-radius:11px;cursor:pointer}
+.tab.on{background:#2F5597;color:#fff}
+.tools{display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap}
+.tools input{flex:1 1 180px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{resize:vertical;min-height:64px}
+.chips{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 13px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:#2F5597;color:#fff;border-color:#2F5597}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.1);display:grid;grid-template-columns:84px 1fr;gap:12px}
+.ph{width:84px;height:84px;border-radius:12px;background:var(--pale);color:var(--mut);font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center;object-fit:cover;cursor:pointer}
+.card h3{font:600 16px/1.25 Poppins,sans-serif;margin:0 0 2px}
+.sub{color:var(--mut);font-size:13px}
+.sub a{color:var(--brand);text-decoration:none}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.b{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px}
+.Nuevo,.Bueno,.dev{background:var(--okbg);color:var(--ok)}
+.Regular,.Desgastado{background:var(--warnbg);color:var(--warn)}
+.Dañado{background:var(--badbg);color:var(--bad)}
+.pen{background:var(--pale);color:var(--brand)}
+.note{font-size:13px;margin:4px 0}
+.ret{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px;display:flex;gap:10px;align-items:center;font-size:13px}
+.ret .ph{width:52px;height:52px}
+.acts{grid-column:1/-1;display:flex;gap:8px}
+.btn{border:0;border-radius:10px;padding:10px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;background:#2F5597;color:#fff}
+.btn.sec{background:var(--pale);color:var(--brand)}
+.btn.del{background:transparent;color:var(--bad);margin-left:auto}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:999px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.empty{text-align:center;color:var(--mut);padding:36px 12px}
+.ov{position:fixed;inset:0;background:rgba(10,15,25,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h2{font:600 18px Poppins,sans-serif;margin:0 0 12px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.prev{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin-top:8px}
+.row{display:flex;gap:8px;margin-top:16px}.row .btn{flex:1}
+.err{color:var(--bad);font-size:13px;margin-top:8px}
+.big{align-items:center;padding:12px}.big img{max-width:100%;max-height:90%;border-radius:12px}
+</style>
+</head>
+<body>
+<header><h1>Control de herramientas</h1><p>Remodelación del Salón del Reino · Real de Minas</p></header>
+<main>
+  <div class="stats"><div class="stat"><b id="sP">0</b><span id="lP">Prestadas</span></div><div class="stat"><b id="sD">0</b><span id="lD">Devueltas</span></div><div class="stat"><b id="sT">0</b><span>Total</span></div></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="tools"><input id="q" type="search" placeholder="Buscar hermano o herramienta"><div class="chips" id="chips"></div></div>
+  <div id="list"></div>
+</main>
+<button class="btn fab" id="nuevo">+ Nuevo préstamo</button>
+<script>
+/* ====== CONFIGURACIÓN (ver guía) ====== */
+const SUPABASE_URL="https://yxdurynvxlejhpnjiegr.supabase.co/rest/v1/";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl4ZHVyeW52eGxlamhwbmppZWdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODA2NDMsImV4cCI6MjExMTY1NjY0M30.G-sjTUvHF8SkrZ0J2jpw8FPFZvcj4XgUV4JhI7lBdAc";
+const CLAVE="";            // opcional: escriba una clave (ej. "1234") para pedirla al abrir
+const CONG=["Los Estoraques","La Victoria","Acrópolis"];
+/* ====================================== */
+const ESTADOS=["Nuevo","Bueno","Regular","Desgastado","Dañado"];
+const TOOLS=["Cortadora de enchape","Espátulas plásticas","Espátulas metálicas de 4\"","Pisón","Taladro mezclador","Hombre solo","Nivel de mano","Bisturí","Espatulón de 10\"","Tijeras de lámina","Rodillo de felpa","Brocha 4\"","Rodillo 4\"","Bandeja de pintura","Escalera de 12 pasos","Pala","Barra de hierro","Pica","Llana metálica lisa","Llana metálica dentada","Palustre","Llana de madera","Codal 1 m","Codal 2 m","Nivel láser","Mazo de goma","Extensiones eléctricas gruesas","Prensa de banco","Sacos para escombros","Cepillo de alambre","Prensas en F","Prensas en C","Hombres C","Copa hexagonal 1/4 o 3/8","Arnés","Eslinga de restricción","Línea de vida","Cuerpo de andamio","Tijera de andamio","Pistola de calafateo","Multímetro","Ponchadora terminal BNC","Ponchadora RJ45","Tester cable RJ45","Destornilladores de precisión","Ponchadora de terminales eléctricos","Atornillador de impacto","Mesa plástica","Estación de lavado de ojos","Botiquín de primeros auxilios","Canastas plásticas 60x40"];
+let sb=null,items=[],usos=[],tab="obra",filter="all",ready=false;
+const $=s=>document.querySelector(s);
+function h(t,a,...k){const e=document.createElement(t);for(const[n,v]of Object.entries(a||{})){if(n==="class")e.className=v;else if(n.startsWith("on"))e.addEventListener(n.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(n,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
+const fecha=t=>new Date(t).toLocaleDateString("es-CO",{day:"2-digit",month:"short",year:"numeric"});
+const msg=t=>$("#list").replaceChildren(h("div",{class:"empty"},t));
+const ok=r=>{if(r.error)throw new Error(r.error.message);return r};
+const ahora=()=>new Date().toISOString();
+
+if(CLAVE){let good=false;try{good=localStorage.getItem("hc")===CLAVE}catch(e){}
+  if(!good){const x=prompt("Clave de acceso");if(x!==CLAVE){document.body.textContent="Acceso denegado. Recargue la página.";throw new Error("clave")}try{localStorage.setItem("hc",CLAVE)}catch(e){}}}
+
+async function cargar(){
+  const [a,b]=await Promise.all([sb.from("prestamos").select("*").order("creado",{ascending:false}),sb.from("usos").select("*").order("salida",{ascending:false})]);
+  if(a.error||b.error)return msg("No se pudieron cargar los datos: "+(a.error||b.error).message);
+  items=a.data;usos=b.data;ready=true;render();
+}
+async function shrink(file){const b=await createImageBitmap(file);const s=Math.min(1,1280/Math.max(b.width,b.height));const c=document.createElement("canvas");c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",.82))}
+async function subir(file){if(!file)return null;const p=Date.now()+"-"+Math.random().toString(36).slice(2)+".jpg";ok(await sb.storage.from("fotos").upload(p,await shrink(file),{contentType:"image/jpeg"}));return sb.storage.from("fotos").getPublicUrl(p).data.publicUrl}
+
+function sheet(title,fields,onSave,okText){
+  const ov=h("div",{class:"ov"});const err=h("div",{class:"err"});const close=()=>ov.remove();
+  const save=h("button",{class:"btn",onclick:async()=>{err.textContent="";save.disabled=true;save.textContent="Guardando…";
+    try{await onSave();close();await cargar()}catch(e){err.textContent=e.message||"No se pudo guardar";save.disabled=false;save.textContent=okText}}},okText);
+  ov.append(h("div",{class:"sheet"},h("h2",{},title),...fields,err,h("div",{class:"row"},h("button",{class:"btn sec",onclick:close},"Cancelar"),save)));
+  ov.addEventListener("click",e=>{if(e.target===ov)close()});document.body.append(ov);
+}
+const field=(label,el)=>h("div",{},h("label",{},label),el);
+function photoField(label){
+  const inp=h("input",{type:"file",accept:"image/*",capture:"environment"});const pv=h("img",{class:"prev",hidden:true});
+  inp.addEventListener("change",()=>{const f=inp.files[0];if(f){pv.src=URL.createObjectURL(f);pv.hidden=false}});
+  return {el:field(label,h("div",{},inp,pv)),file:()=>inp.files[0]};
+}
+const sel=(opts,v)=>{const s=h("select",{},opts.map(o=>h("option",{value:o},o)));if(v)s.value=v;return s};
+
+function nuevo(){
+  const nom=h("input",{placeholder:"Nombre y apellido",autocomplete:"off"});const cg=sel(CONG);
+  const tel=h("input",{type:"tel",placeholder:"Ej. 300 123 4567"});
+  const dl=h("datalist",{id:"dl"},TOOLS.map(t=>h("option",{value:t})));
+  const her=h("input",{list:"dl",placeholder:"Elija o escriba la herramienta"});
+  const car=h("textarea",{placeholder:"Marca, accesorios incluidos, detalles visibles (golpes, rayones, piezas faltantes)"});
+  const est=sel(ESTADOS,"Bueno");const foto=photoField("Foto al recibir");
+  sheet("Nuevo préstamo",[field("Nombre del hermano",nom),field("Congregación",cg),field("Número",tel),field("Herramienta",her),dl,field("Características",car),field("Estado al recibir",est),foto.el],async()=>{
+    if(!nom.value.trim()||!her.value.trim())throw new Error("Escriba el nombre del hermano y la herramienta.");
+    const url=await subir(foto.file());
+    ok(await sb.from("prestamos").insert({hermano:nom.value.trim(),congregacion:cg.value,telefono:tel.value.trim(),herramienta:her.value.trim(),caracteristicas:car.value.trim(),estado:est.value,foto:url}));
+  },"Guardar préstamo");
+}
+function devolver(it){
+  const est=sel(ESTADOS,it.estado);const nota=h("textarea",{placeholder:"Observaciones al devolver (opcional)"});const foto=photoField("Foto al devolver");
+  sheet("Devolución: "+it.herramienta,[h("p",{class:"sub"},"Recibida en estado “"+it.estado+"”."),field("Estado al devolver",est),field("Observaciones",nota),foto.el],async()=>{
+    const url=await subir(foto.file());
+    ok(await sb.from("prestamos").update({devuelto:true,fecha_devolucion:ahora(),estado_devolucion:est.value,notas_devolucion:nota.value.trim(),foto_devolucion:url}).eq("id",it.id));
+  },"Registrar devolución");
+}
+const ver=url=>{const ov=h("div",{class:"ov big",onclick:()=>ov.remove()},h("img",{src:url,alt:"Foto"}));document.body.append(ov)};
+const thumb=url=>url?h("img",{class:"ph",src:url,alt:"Foto",onclick:()=>ver(url)}):h("div",{class:"ph"},"Sin foto");
+const enUso=it=>{const u=usos.find(x=>x.prestamo_id===it.id&&!x.devuelto);return u?h("span",{class:"b Regular"},"En uso: "+u.hermano):null};
+
+function asignar(){
+  const libres=items.filter(i=>!i.devuelto&&!usos.some(u=>u.prestamo_id===i.id&&!u.devuelto));
+  if(!libres.length)return sheet("Asignar herramienta",[h("p",{class:"sub"},"No hay herramientas disponibles. Primero registre el préstamo en «Prestadas a la obra».")],async()=>{},"Entendido");
+  const her=h("select",{},libres.map(i=>h("option",{value:i.id},i.herramienta+" (de "+i.hermano+")")));
+  const quien=h("input",{placeholder:"Hermano que la necesita",autocomplete:"off"});
+  sheet("Asignar herramienta",[field("Herramienta disponible",her),field("Hermano que la usa",quien)],async()=>{
+    if(!quien.value.trim())throw new Error("Escriba qué hermano la usa.");
+    const it=libres.find(i=>i.id===her.value);
+    ok(await sb.from("usos").insert({prestamo_id:it.id,herramienta:it.herramienta,propietario:it.hermano,hermano:quien.value.trim()}));
+  },"Guardar");
+}
+function borrar(tabla,id){let armed=false;const b=h("button",{class:"btn del",onclick:async()=>{if(!armed){armed=true;b.textContent="¿Seguro? Toca de nuevo";return}ok(await sb.from(tabla).delete().eq("id",id));cargar()}},"Eliminar");return b}
+function usoCard(u){
+  const pr=items.find(i=>i.id===u.prestamo_id);
+  return h("div",{class:"card"},thumb(pr&&pr.foto),
+    h("div",{},h("h3",{},u.herramienta),h("div",{class:"sub"},"La usa: "+u.hermano),h("div",{class:"sub"},"Propietario: "+u.propietario),
+      h("div",{class:"badges"},h("span",{class:"b "+(u.devuelto?"dev":"pen")},u.devuelto?"Entregada":"En uso")),
+      h("div",{class:"sub"},"Salida: "+fecha(u.salida)+(u.devuelto?" · Entregada: "+fecha(u.entrega):""))),
+    h("div",{class:"acts"},u.devuelto?null:h("button",{class:"btn",onclick:async()=>{ok(await sb.from("usos").update({devuelto:true,entrega:ahora()}).eq("id",u.id));cargar()}},"Entregar de vuelta"),borrar("usos",u.id)));
+}
+function card(it){
+  return h("div",{class:"card"},thumb(it.foto),
+    h("div",{},h("h3",{},it.herramienta),h("div",{class:"sub"},it.hermano+" · "+(it.congregacion||"")),
+      it.telefono?h("div",{class:"sub"},h("a",{href:"tel:"+it.telefono.replace(/[^+\d]/g,"")},it.telefono)):null,
+      h("div",{class:"badges"},h("span",{class:"b "+it.estado},it.estado),h("span",{class:"b "+(it.devuelto?"dev":"pen")},it.devuelto?"Devuelta":"Prestada"),enUso(it)),
+      it.caracteristicas?h("div",{class:"note"},it.caracteristicas):null,
+      h("div",{class:"sub"},"Recibida el "+fecha(it.creado))),
+    it.devuelto?h("div",{class:"ret"},it.foto_devolucion?thumb(it.foto_devolucion):null,h("div",{},"Devuelta el "+fecha(it.fecha_devolucion)+" · Estado: "+it.estado_devolucion,it.notas_devolucion?h("div",{class:"sub"},it.notas_devolucion):null)):null,
+    h("div",{class:"acts"},it.devuelto?null:h("button",{class:"btn",onclick:()=>devolver(it)},"Registrar devolución"),borrar("prestamos",it.id)));
+}
+function render(){
+  const U=tab==="uso",src=U?usos:items;
+  const p=src.filter(i=>!i.devuelto).length;$("#sP").textContent=p;$("#sD").textContent=src.length-p;$("#sT").textContent=src.length;
+  $("#lP").textContent=U?"En uso":"Prestadas";$("#lD").textContent=U?"Entregadas":"Devueltas";
+  $("#nuevo").textContent=U?"+ Asignar herramienta":"+ Nuevo préstamo";
+  const q=$("#q").value.trim().toLowerCase();
+  const v=src.filter(i=>(filter==="all"||(filter==="pen")===!i.devuelto)&&(!q||(i.hermano+" "+i.herramienta).toLowerCase().includes(q)));
+  if(!ready)return;
+  if(!v.length)return msg(src.length?"No hay resultados con ese filtro.":U?"Aún no hay herramientas asignadas. Toca «Asignar herramienta».":"Aún no hay préstamos registrados. Toca «Nuevo préstamo».");
+  $("#list").replaceChildren(...v.map(U?usoCard:card));
+}
+function chips(){$("#chips").replaceChildren(...[["all","Todas"],["pen",tab==="uso"?"En uso":"Prestadas"],["dev",tab==="uso"?"Entregadas":"Devueltas"]].map(([k,t])=>h("button",{class:"chip"+(filter===k?" on":""),onclick:()=>{filter=k;chips();render()}},t)))}
+function tabs(){$("#tabs").replaceChildren(...[["obra","Prestadas a la obra"],["uso","Uso en trabajos"]].map(([k,t])=>h("button",{class:"tab"+(tab===k?" on":""),onclick:()=>{tab=k;filter="all";tabs();chips();render()}},t)))}
+tabs();chips();$("#q").addEventListener("input",render);$("#nuevo").addEventListener("click",()=>tab==="uso"?asignar():nuevo());
+if(SUPABASE_URL.startsWith("PEGUE")||!window.supabase){msg("Falta configurar la dirección y la clave de Supabase en el archivo index.html (ver guía).")}
+else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);msg("Cargando…");cargar();setInterval(cargar,20000)}
+</script>
+</body>
+</html>
