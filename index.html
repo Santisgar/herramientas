@@ -96,8 +96,16 @@ async function cargar(){
   if(a.error||b.error)return msg("No se pudieron cargar los datos: "+(a.error||b.error).message);
   items=a.data;usos=b.data;ready=true;render();
 }
-async function shrink(file){const b=await createImageBitmap(file);const s=Math.min(1,1280/Math.max(b.width,b.height));const c=document.createElement("canvas");c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",.82))}
-async function subir(file){if(!file)return null;const p=Date.now()+"-"+Math.random().toString(36).slice(2)+".jpg";ok(await sb.storage.from("fotos").upload(p,await shrink(file),{contentType:"image/jpeg"}));return sb.storage.from("fotos").getPublicUrl(p).data.publicUrl}
+async function shrink(file){
+  let src,w,hh;
+  const viaImg=()=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)});
+  const tries=[()=>createImageBitmap(file),()=>createImageBitmap(file,{resizeWidth:1280,resizeQuality:"medium"}),viaImg];
+  for(const t of tries){try{src=await t();w=src.width||src.naturalWidth;hh=src.height||src.naturalHeight;if(w&&hh)break;src=null}catch(e){src=null}}
+  if(!src)return null;
+  const s=Math.min(1,1280/Math.max(w,hh));const c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(hh*s);c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(r,"image/jpeg",.82));
+}
+async function subir(file){if(!file)return null;const blob=await shrink(file);if(!blob)throw new Error("No se pudo leer esa foto (tipo: "+(file.type||"desconocido")+", tamaño: "+(file.size/1048576).toFixed(1)+" MB). Intente con otra foto o tómela con la cámara y envíeme este mensaje.");const p=Date.now()+"-"+Math.random().toString(36).slice(2)+".jpg";ok(await sb.storage.from("fotos").upload(p,blob,{contentType:"image/jpeg"}));return sb.storage.from("fotos").getPublicUrl(p).data.publicUrl}
 
 function sheet(title,fields,onSave,okText){
   const ov=h("div",{class:"ov"});const err=h("div",{class:"err"});const close=()=>ov.remove();
