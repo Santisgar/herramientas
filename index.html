@@ -20,7 +20,7 @@ main{max-width:720px;margin:-44px auto 0;padding:0 14px}
 .stat b{display:block;font:700 26px/1.1 Poppins,sans-serif;color:var(--brand)}
 .stat span{font-size:12px;color:var(--mut)}
 .tabs{display:flex;background:var(--card);border-radius:14px;padding:4px;margin:12px 0 0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.tab{flex:1;border:0;background:transparent;color:var(--mut);font:600 14px system-ui,sans-serif;padding:11px 6px;border-radius:11px;cursor:pointer}
+.tab{flex:1;border:0;background:transparent;color:var(--mut);font:600 13px system-ui,sans-serif;padding:10px 2px;border-radius:11px;cursor:pointer}
 .tab.on{background:#2F5597;color:#fff}
 .tools{display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap}
 .tools input{flex:1 1 180px}
@@ -57,6 +57,8 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .row{display:flex;gap:8px;margin-top:16px}.row .btn{flex:1}
 .err{color:var(--bad);font-size:13px;margin-top:8px}
 .big{align-items:center;padding:12px}.big img{max-width:100%;max-height:90%;border-radius:12px}
+.bar{height:8px;border-radius:99px;background:var(--pale);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:#2F5597;border-radius:99px}.bar.full i{background:var(--ok)}
+.one{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -76,7 +78,8 @@ const CLAVE="";            // opcional: escriba una clave (ej. "1234") para pedi
 const CONG=["Los Estoraques","La Victoria","Acrópolis"];
 /* ====================================== */
 const ESTADOS=["Nuevo","Bueno","Regular","Desgastado","Dañado"];
-const TOOLS=["Cortadora de enchape","Espátulas plásticas","Espátulas metálicas de 4\"","Pisón","Taladro mezclador","Hombre solo","Nivel de mano","Bisturí","Espatulón de 10\"","Tijeras de lámina","Rodillo de felpa","Brocha 4\"","Rodillo 4\"","Bandeja de pintura","Escalera de 12 pasos","Pala","Barra de hierro","Pica","Llana metálica lisa","Llana metálica dentada","Palustre","Llana de madera","Codal 1 m","Codal 2 m","Nivel láser","Mazo de goma","Extensiones eléctricas gruesas","Prensa de banco","Sacos para escombros","Cepillo de alambre","Prensas en F","Prensas en C","Hombres C","Copa hexagonal 1/4 o 3/8","Arnés","Eslinga de restricción","Línea de vida","Cuerpo de andamio","Tijera de andamio","Pistola de calafateo","Multímetro","Ponchadora terminal BNC","Ponchadora RJ45","Tester cable RJ45","Destornilladores de precisión","Ponchadora de terminales eléctricos","Atornillador de impacto","Mesa plástica","Estación de lavado de ojos","Botiquín de primeros auxilios","Canastas plásticas 60x40"];
+const REQ=[["Cortadora de enchape",1,"Para baldosas de 60 cm"],["Espátulas plásticas",4,""],["Espátulas metálicas de 4\"",4,""],["Pisón",1,""],["Taladro mezclador",1,"Que incluya espada"],["Hombre solo",2,""],["Nivel de mano",1,"De 1 metro o más"],["Bisturí",6,""],["Espatulón de 10\"",2,""],["Tijeras de lámina",2,""],["Rodillo de felpa",6,""],["Brocha 4\"",3,""],["Rodillo 4\"",2,""],["Bandeja de pintura",3,""],["Escalera de 12 pasos",5,"De aluminio preferiblemente"],["Pala",3,""],["Barra de hierro",3,""],["Pica",2,""],["Llana metálica lisa",3,""],["Llana metálica dentada",2,""],["Palustre",2,""],["Llana de madera",2,""],["Codal 1 m",1,""],["Codal 2 m",1,""],["Nivel láser",2,""],["Mazo de goma",2,""],["Extensiones eléctricas gruesas",3,""],["Prensa de banco",1,""],["Sacos para escombros",150,""],["Cepillo de alambre",2,""],["Prensas en F",4,""],["Prensas en C",4,""],["Hombres C",2,""],["Copa hexagonal 1/4 o 3/8",3,""],["Arnés",4,""],["Eslinga de restricción",4,""],["Línea de vida",1,""],["Cuerpo de andamio",6,""],["Tijera de andamio",6,""],["Pistola de calafateo",2,""],["Multímetro",1,""],["Ponchadora terminal BNC",1,""],["Ponchadora RJ45",1,""],["Tester cable RJ45",1,""],["Destornilladores de precisión",1,"Un juego"],["Ponchadora de terminales eléctricos",1,"Hasta calibre 10"],["Atornillador de impacto",2,"Con sus respectivas baterías"],["Mesa plástica",1,"Con 4 sillas"],["Estación de lavado de ojos",1,""],["Botiquín de primeros auxilios",1,""],["Canastas plásticas 60x40",6,""]];
+const TOOLS=REQ.map(r=>r[0]);
 let sb=null,items=[],usos=[],tab="obra",filter="all",ready=false;
 const $=s=>document.querySelector(s);
 function h(t,a,...k){const e=document.createElement(t);for(const[n,v]of Object.entries(a||{})){if(n==="class")e.className=v;else if(n.startsWith("on"))e.addEventListener(n.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(n,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
@@ -111,18 +114,23 @@ function photoField(label){
 }
 const sel=(opts,v)=>{const s=h("select",{},opts.map(o=>h("option",{value:o},o)));if(v)s.value=v;return s};
 
-function nuevo(){
+function nuevo(it){
+  const E=!!it;
   const nom=h("input",{placeholder:"Nombre y apellido",autocomplete:"off"});const cg=sel(CONG);
   const tel=h("input",{type:"tel",placeholder:"Ej. 300 123 4567"});
   const dl=h("datalist",{id:"dl"},TOOLS.map(t=>h("option",{value:t})));
   const her=h("input",{list:"dl",placeholder:"Elija o escriba la herramienta"});
+  const can=h("input",{type:"number",min:"1",value:"1",inputmode:"numeric"});
   const car=h("textarea",{placeholder:"Marca, accesorios incluidos, detalles visibles (golpes, rayones, piezas faltantes)"});
-  const est=sel(ESTADOS,"Bueno");const foto=photoField("Foto al recibir");
-  sheet("Nuevo préstamo",[field("Nombre del hermano",nom),field("Congregación",cg),field("Número",tel),field("Herramienta",her),dl,field("Características",car),field("Estado al recibir",est),foto.el],async()=>{
+  const est=sel(ESTADOS,"Bueno");const foto=photoField(E?"Cambiar foto (opcional)":"Foto al recibir");
+  if(E){nom.value=it.hermano||"";if(it.congregacion)cg.value=it.congregacion;tel.value=it.telefono||"";her.value=it.herramienta||"";can.value=it.cantidad||1;car.value=it.caracteristicas||"";if(it.estado)est.value=it.estado}
+  sheet(E?"Editar préstamo":"Nuevo préstamo",[field("Nombre del hermano",nom),field("Congregación",cg),field("Número",tel),field("Herramienta",her),dl,field("Cantidad",can),field("Características",car),field("Estado al recibir",est),foto.el],async()=>{
     if(!nom.value.trim()||!her.value.trim())throw new Error("Escriba el nombre del hermano y la herramienta.");
     const url=await subir(foto.file());
-    ok(await sb.from("prestamos").insert({hermano:nom.value.trim(),congregacion:cg.value,telefono:tel.value.trim(),herramienta:her.value.trim(),caracteristicas:car.value.trim(),estado:est.value,foto:url}));
-  },"Guardar préstamo");
+    const d={hermano:nom.value.trim(),congregacion:cg.value,telefono:tel.value.trim(),herramienta:her.value.trim(),cantidad:Math.max(1,parseInt(can.value)||1),caracteristicas:car.value.trim(),estado:est.value};
+    if(E){if(url)d.foto=url;ok(await sb.from("prestamos").update(d).eq("id",it.id))}
+    else ok(await sb.from("prestamos").insert({...d,foto:url}));
+  },E?"Guardar cambios":"Guardar préstamo");
 }
 function devolver(it){
   const est=sel(ESTADOS,it.estado);const nota=h("textarea",{placeholder:"Observaciones al devolver (opcional)"});const foto=photoField("Foto al devolver");
@@ -150,37 +158,67 @@ function borrar(tabla,id){let armed=false;const b=h("button",{class:"btn del",on
 function usoCard(u){
   const pr=items.find(i=>i.id===u.prestamo_id);
   return h("div",{class:"card"},thumb(pr&&pr.foto),
-    h("div",{},h("h3",{},u.herramienta),h("div",{class:"sub"},"La usa: "+u.hermano),h("div",{class:"sub"},"Propietario: "+u.propietario),
+    h("div",{},h("h3",{},pr?pr.herramienta:u.herramienta),h("div",{class:"sub"},"La usa: "+u.hermano),h("div",{class:"sub"},"Propietario: "+(pr?pr.hermano:u.propietario)),
       h("div",{class:"badges"},h("span",{class:"b "+(u.devuelto?"dev":"pen")},u.devuelto?"Entregada":"En uso")),
       h("div",{class:"sub"},"Salida: "+fecha(u.salida)+(u.devuelto?" · Entregada: "+fecha(u.entrega):""))),
     h("div",{class:"acts"},u.devuelto?null:h("button",{class:"btn",onclick:async()=>{ok(await sb.from("usos").update({devuelto:true,entrega:ahora()}).eq("id",u.id));cargar()}},"Entregar de vuelta"),borrar("usos",u.id)));
 }
 function card(it){
   return h("div",{class:"card"},thumb(it.foto),
-    h("div",{},h("h3",{},it.herramienta),h("div",{class:"sub"},it.hermano+" · "+(it.congregacion||"")),
+    h("div",{},h("h3",{},it.herramienta+(qty(it)>1?" ×"+qty(it):"")),h("div",{class:"sub"},it.hermano+" · "+(it.congregacion||"")),
       it.telefono?h("div",{class:"sub"},h("a",{href:"tel:"+it.telefono.replace(/[^+\d]/g,"")},it.telefono)):null,
       h("div",{class:"badges"},h("span",{class:"b "+it.estado},it.estado),h("span",{class:"b "+(it.devuelto?"dev":"pen")},it.devuelto?"Devuelta":"Prestada"),enUso(it)),
       it.caracteristicas?h("div",{class:"note"},it.caracteristicas):null,
       h("div",{class:"sub"},"Recibida el "+fecha(it.creado))),
     it.devuelto?h("div",{class:"ret"},it.foto_devolucion?thumb(it.foto_devolucion):null,h("div",{},"Devuelta el "+fecha(it.fecha_devolucion)+" · Estado: "+it.estado_devolucion,it.notas_devolucion?h("div",{class:"sub"},it.notas_devolucion):null)):null,
-    h("div",{class:"acts"},it.devuelto?null:h("button",{class:"btn",onclick:()=>devolver(it)},"Registrar devolución"),borrar("prestamos",it.id)));
+    h("div",{class:"acts"},it.devuelto?null:h("button",{class:"btn",onclick:()=>devolver(it)},"Registrar devolución"),h("button",{class:"btn sec",onclick:()=>nuevo(it)},"Editar"),borrar("prestamos",it.id)));
+}
+const LAB={obra:["Prestadas","Devueltas"],uso:["En uso","Entregadas"],lista:["Faltan","Completas"],hermanos:["Con pendientes","Sin pendientes"]};
+const norm=x=>(x||"").trim().toLowerCase();
+const qty=i=>Number(i.cantidad)||1;
+function reqRows(){
+  const rec={};items.filter(i=>!i.devuelto).forEach(i=>{const k=norm(i.herramienta);(rec[k]=rec[k]||{n:i.herramienta,c:0}).c+=qty(i)});
+  const rows=REQ.map(([n,q,nota])=>{const r=(rec[norm(n)]||{c:0}).c;delete rec[norm(n)];return{herramienta:n,hermano:"",req:q,rec:r,nota,devuelto:r>=q}});
+  Object.values(rec).forEach(o=>rows.push({herramienta:o.n,hermano:"",req:0,rec:o.c,nota:"Fuera de la lista (revise que el nombre esté bien escrito)",devuelto:true}));
+  return rows;
+}
+function reqCard(r){
+  const pct=r.req?Math.min(100,Math.round(r.rec/r.req*100)):100;
+  const txt=r.req?r.rec+" de "+r.req+" recibidas"+(r.rec>r.req?" (sobran "+(r.rec-r.req)+")":""):r.rec+" recibidas";
+  return h("div",{class:"card one"},h("div",{},h("h3",{},r.herramienta),h("div",{class:"sub"},txt),
+    h("div",{class:"bar"+(r.devuelto?" full":"")},h("i",{style:"width:"+pct+"%"})),
+    h("div",{class:"badges"},h("span",{class:"b "+(r.devuelto?"dev":"pen")},r.devuelto?(r.req?"Completa":"Extra"):"Faltan "+(r.req-r.rec))),
+    r.nota?h("div",{class:"sub"},r.nota):null));
+}
+function porHermano(){
+  const m=new Map();
+  items.forEach(i=>{const k=norm(i.hermano);if(!m.has(k))m.set(k,{hermano:i.hermano,congregacion:i.congregacion,telefono:i.telefono,pend:[],nPend:0,nDev:0});
+    const g=m.get(k);if(i.telefono)g.telefono=i.telefono;
+    if(i.devuelto)g.nDev+=qty(i);else{g.nPend+=qty(i);g.pend.push(i.herramienta+(qty(i)>1?" ×"+qty(i):""))}});
+  return [...m.values()].map(g=>({...g,herramienta:g.pend.join(" "),devuelto:g.nPend===0})).sort((a,b)=>b.nPend-a.nPend);
+}
+function hermCard(g){
+  return h("div",{class:"card one"},h("div",{},h("h3",{},g.hermano),h("div",{class:"sub"},g.congregacion||""),
+    g.telefono?h("div",{class:"sub"},h("a",{href:"tel:"+g.telefono.replace(/[^+\d]/g,"")},g.telefono)):null,
+    h("div",{class:"badges"},h("span",{class:"b "+(g.nPend?"pen":"dev")},g.nPend?g.nPend+" por devolver":"Todo devuelto"),g.nDev?h("span",{class:"b dev"},g.nDev+" devueltas"):null),
+    g.pend.length?h("div",{class:"note"},"Pendientes: "+g.pend.join(", ")):null));
 }
 function render(){
-  const U=tab==="uso",src=U?usos:items;
+  const T=tab,src=T==="uso"?usos:T==="lista"?reqRows():T==="hermanos"?porHermano():items;
   const p=src.filter(i=>!i.devuelto).length;$("#sP").textContent=p;$("#sD").textContent=src.length-p;$("#sT").textContent=src.length;
-  $("#lP").textContent=U?"En uso":"Prestadas";$("#lD").textContent=U?"Entregadas":"Devueltas";
-  $("#nuevo").textContent=U?"+ Asignar herramienta":"+ Nuevo préstamo";
-  const q=$("#q").value.trim().toLowerCase();
-  const v=src.filter(i=>(filter==="all"||(filter==="pen")===!i.devuelto)&&(!q||(i.hermano+" "+i.herramienta).toLowerCase().includes(q)));
+  $("#lP").textContent=LAB[T][0];$("#lD").textContent=LAB[T][1];
+  const fb=$("#nuevo");fb.style.display=(T==="obra"||T==="uso")?"":"none";fb.textContent=T==="uso"?"+ Asignar herramienta":"+ Nuevo préstamo";
+  const q=norm($("#q").value);
+  const v=src.filter(i=>(filter==="all"||(filter==="pen")===!i.devuelto)&&(!q||norm(i.hermano+" "+i.herramienta).includes(q)));
   if(!ready)return;
-  if(!v.length)return msg(src.length?"No hay resultados con ese filtro.":U?"Aún no hay herramientas asignadas. Toca «Asignar herramienta».":"Aún no hay préstamos registrados. Toca «Nuevo préstamo».");
-  $("#list").replaceChildren(...v.map(U?usoCard:card));
+  if(!v.length)return msg(src.length?"No hay resultados con ese filtro.":T==="uso"?"Aún no hay herramientas asignadas. Toca «Asignar herramienta».":"Aún no hay préstamos registrados. Toca «Nuevo préstamo».");
+  $("#list").replaceChildren(...v.map(T==="uso"?usoCard:T==="lista"?reqCard:T==="hermanos"?hermCard:card));
 }
-function chips(){$("#chips").replaceChildren(...[["all","Todas"],["pen",tab==="uso"?"En uso":"Prestadas"],["dev",tab==="uso"?"Entregadas":"Devueltas"]].map(([k,t])=>h("button",{class:"chip"+(filter===k?" on":""),onclick:()=>{filter=k;chips();render()}},t)))}
-function tabs(){$("#tabs").replaceChildren(...[["obra","Prestadas a la obra"],["uso","Uso en trabajos"]].map(([k,t])=>h("button",{class:"tab"+(tab===k?" on":""),onclick:()=>{tab=k;filter="all";tabs();chips();render()}},t)))}
+function chips(){$("#chips").replaceChildren(...[["all","Todas"],["pen",LAB[tab][0]],["dev",LAB[tab][1]]].map(([k,t])=>h("button",{class:"chip"+(filter===k?" on":""),onclick:()=>{filter=k;chips();render()}},t)))}
+function tabs(){$("#tabs").replaceChildren(...[["obra","Prestadas"],["uso","En uso"],["lista","Lista"],["hermanos","Hermanos"]].map(([k,t])=>h("button",{class:"tab"+(tab===k?" on":""),onclick:()=>{tab=k;filter="all";tabs();chips();render()}},t)))}
 tabs();chips();$("#q").addEventListener("input",render);$("#nuevo").addEventListener("click",()=>tab==="uso"?asignar():nuevo());
 if(SUPABASE_URL.startsWith("PEGUE")||!window.supabase){msg("Falta configurar la dirección y la clave de Supabase en el archivo index.html (ver guía).")}
-else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);msg("Cargando…");cargar();setInterval(cargar,20000)}
+else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o={})=>{const hd=(o.headers instanceof Headers)?Object.fromEntries(o.headers.entries()):o.headers;return fetch(u,{...o,headers:hd})}}});msg("Cargando…");cargar();setInterval(cargar,20000)}
 </script>
 </body>
 </html>
