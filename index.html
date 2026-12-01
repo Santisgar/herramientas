@@ -91,11 +91,10 @@ const ahora=()=>new Date().toISOString();
 /* ---- cantidades ---- */
 const norm=x=>(x||"").trim().toLowerCase();
 const qty=i=>Number(i.cantidad)||1;
-const usada=i=>Number(i.cantidad_usada)||0;                 // consumidas (no se devuelven)
-const rest=i=>Math.max(0,qty(i)-usada(i));                  // por devolver
+const uq=i=>usos.filter(u=>String(u.prestamo_id)===String(i.id)&&!u.devuelto).reduce((s,u)=>s+(Number(u.cantidad)||1),0); // unidades en uso ahora
 const nu=i=>danos.filter(d=>String(d.prestamo_id)===String(i.id)&&!d.puede_usar).reduce((s,d)=>s+(Number(d.cantidad)||1),0); // unidades que no se pueden usar
-const disp=i=>Math.max(0,rest(i)-nu(i));                    // unidades asignables
-const fin=x=>("puede_usar" in x)?!!x.puede_usar:(!!x.devuelto||(usada(x)>0&&rest(x)<=0));
+const disp=i=>Math.max(0,qty(i)-uq(i)-nu(i));               // unidades asignables
+const fin=x=>("puede_usar" in x)?!!x.puede_usar:!!x.devuelto;
 
 if(CLAVE){let good=false;try{good=localStorage.getItem("hc")===CLAVE}catch(e){}
   if(!good){const x=prompt("Clave de acceso");if(x!==CLAVE){document.body.textContent="Acceso denegado. Recargue la página.";throw new Error("clave")}try{localStorage.setItem("hc",CLAVE)}catch(e){}}}
@@ -152,7 +151,6 @@ function nuevo(it){
   if(E){nom.value=it.hermano||"";if(it.congregacion)cg.value=it.congregacion;tel.value=it.telefono||"";her.value=it.herramienta||"";can.value=it.cantidad||1;car.value=it.caracteristicas||"";if(it.estado)est.value=it.estado}
   sheet(E?"Editar préstamo":"Nuevo préstamo",[field("Nombre del hermano",nom),field("Congregación",cg),field("Número",tel),field("Herramienta",her),dl,field("Cantidad",can),field("Características",car),field("Estado al recibir",est),foto.el],async()=>{
     if(!nom.value.trim()||!her.value.trim())throw new Error("Escriba el nombre del hermano y la herramienta.");
-    if(E&&Math.max(1,parseInt(can.value)||1)<usada(it))throw new Error("La cantidad no puede ser menor que las ya usadas ("+usada(it)+").");
     const url=await subir(foto.file());
     const d={hermano:nom.value.trim(),congregacion:cg.value,telefono:tel.value.trim(),herramienta:her.value.trim(),cantidad:Math.max(1,parseInt(can.value)||1),caracteristicas:car.value.trim(),estado:est.value};
     if(E){if(url)d.foto=url;ok(await sb.from("prestamos").update(d).eq("id",it.id))}
@@ -161,86 +159,98 @@ function nuevo(it){
 }
 function devolver(it){
   const est=sel(ESTADOS,it.estado);const nota=h("textarea",{placeholder:"Observaciones al devolver (opcional)"});const foto=photoField("Foto al devolver");
-  sheet("Devolución: "+it.herramienta,[h("p",{class:"sub"},"Recibida en estado “"+it.estado+"”."+(usada(it)?" Se usaron "+usada(it)+"; quedan "+rest(it)+" por devolver.":"")),field("Estado al devolver",est),field("Observaciones",nota),foto.el],async()=>{
+  sheet("Devolución: "+it.herramienta,[h("p",{class:"sub"},"Recibida en estado “"+it.estado+"”."),field("Estado al devolver",est),field("Observaciones",nota),foto.el],async()=>{
     const url=await subir(foto.file());
     ok(await sb.from("prestamos").update({devuelto:true,fecha_devolucion:ahora(),estado_devolucion:est.value,notas_devolucion:nota.value.trim(),foto_devolucion:url}).eq("id",it.id));
   },"Registrar devolución");
 }
-/* ---- consumibles (sacos, etc.): se usan y se desechan ---- */
-function usar(it){
-  const n=h("input",{type:"number",value:"0",inputmode:"numeric"});
-  sheet("Registrar usados: "+it.herramienta,[h("p",{class:"sub"},"Recibidos: "+qty(it)+" · Ya usados: "+usada(it)+" · Quedan: "+rest(it)+". Los usados no se devuelven."),field("¿Cuántos se usaron ahora? (se suman al total)",n),h("p",{class:"sub"},"Para corregir un error escriba un número negativo.")],async()=>{
-    const v=parseInt(n.value);
-    if(isNaN(v)||v===0)throw new Error("Escriba cuántos se usaron.");
-    const total=usada(it)+v;
-    if(total<0||total>qty(it))throw new Error("El total usado debe estar entre 0 y "+qty(it)+" (hoy quedan "+rest(it)+").");
-    ok(await sb.from("prestamos").update({cantidad_usada:total}).eq("id",it.id));
-  },"Guardar");
-}
 /* ---- daños ---- */
 function danar(pre,uso){
+  const OTRO="__otro";
   const act=items.filter(i=>!i.devuelto||(pre&&i.id===pre.id));
-  if(!act.length)return sheet("Reportar daño",[h("p",{class:"sub"},"No hay herramientas recibidas. Primero registre el préstamo en «Prestadas».")],async()=>{},"Entendido");
-  const her=h("select",{},act.map(i=>h("option",{value:i.id},i.herramienta+" (de "+i.hermano+")")));
-  if(pre)her.value=pre.id;
-  const quien=h("input",{placeholder:"Hermano que la tenía prestada o en uso",autocomplete:"off"});
-  const sug=()=>{const it=items.find(i=>i.id===her.value);const u=it&&usos.find(x=>x.prestamo_id===it.id&&!x.devuelto);quien.value=u?u.hermano:(it?it.hermano:"")};
+  const her=h("select",{},act.map(i=>h("option",{value:i.id},i.herramienta+" (de "+i.hermano+")")),h("option",{value:OTRO},"Otra cosa (no es una herramienta)"));
+  her.value=pre?pre.id:(act.length?act[0].id:OTRO);
+  const que=h("input",{placeholder:"Ej. Vidrio de la puerta principal",autocomplete:"off"});const qw=field("¿Qué se dañó?",que);
+  const quien=h("input",{placeholder:"Hermano que la tenía o que estaba involucrado",autocomplete:"off"});
+  const sug=()=>{const o=her.value===OTRO;qw.style.display=o?"":"none";if(o){quien.value="";return}const it=items.find(i=>i.id===her.value);const u=it&&usos.find(x=>x.prestamo_id===it.id&&!x.devuelto);quien.value=u?u.hermano:(it?it.hermano:"")};
   her.addEventListener("change",sug);sug();if(uso)quien.value=uso.hermano;
   const can=h("input",{type:"number",min:"1",value:"1",inputmode:"numeric"});
   const desc=h("textarea",{placeholder:"¿Qué pasó? ¿Qué se dañó?"});
   const pu=h("select",{},h("option",{value:"no"},"No, no se puede usar"),h("option",{value:"si"},"Sí, todavía se puede usar"));
   const foto=photoField("Foto del daño");
-  sheet("Reportar daño",[field("Herramienta",her),field("Hermano que la tenía",quien),field("Cantidad dañada",can),field("Descripción del daño",desc),field("¿Puede seguir utilizándose?",pu),h("p",{class:"sub"},"Si elige «No», no se podrá asignar a ningún hermano."),foto.el],async()=>{
-    if(!quien.value.trim())throw new Error("Escriba qué hermano la tenía.");
+  sheet("Reportar daño",[field("¿Qué se dañó? (elija)",her),qw,field("Hermano que la tenía o involucrado",quien),field("Cantidad dañada",can),field("Descripción del daño",desc),field("¿Puede seguir utilizándose?",pu),h("p",{class:"sub"},"Si es una herramienta y elige «No», no se podrá asignar a ningún hermano."),foto.el],async()=>{
+    const o=her.value===OTRO;const it=o?null:items.find(i=>i.id===her.value);
+    if(o&&!que.value.trim())throw new Error("Escriba qué se dañó.");
+    if(!o&&!quien.value.trim())throw new Error("Escriba qué hermano la tenía.");
     if(!desc.value.trim())throw new Error("Describa el daño.");
-    const it=items.find(i=>i.id===her.value);
     const url=await subir(foto.file());
-    ok(await sb.from("danos").insert({prestamo_id:it.id,herramienta:it.herramienta,propietario:it.hermano,usuario:quien.value.trim(),cantidad:Math.min(qty(it),Math.max(1,parseInt(can.value)||1)),descripcion:desc.value.trim(),foto:url,puede_usar:pu.value==="si"}));
+    const n=Math.max(1,parseInt(can.value)||1);
+    ok(await sb.from("danos").insert({prestamo_id:o?null:it.id,herramienta:o?que.value.trim():it.herramienta,propietario:o?null:it.hermano,usuario:quien.value.trim(),cantidad:o?n:Math.min(qty(it),n),descripcion:desc.value.trim(),foto:url,puede_usar:pu.value==="si"}));
   },"Guardar reporte");
 }
 function danoCard(d){
   return h("div",{class:"card"},thumb(d.foto),
     h("div",{},h("h3",{},d.herramienta+(Number(d.cantidad)>1?" ×"+d.cantidad:"")),
-      h("div",{class:"sub"},"La tenía: "+(d.usuario||"—")),h("div",{class:"sub"},"Propietario: "+(d.propietario||"—")),
-      h("div",{class:"badges"},h("span",{class:"b "+(d.puede_usar?"Regular":"Dañado")},d.puede_usar?"Puede seguir usándose":"No se puede usar")),
+      d.usuario?h("div",{class:"sub"},(d.prestamo_id?"La tenía: ":"Hermano involucrado: ")+d.usuario):null,d.propietario?h("div",{class:"sub"},"Propietario: "+d.propietario):null,
+      h("div",{class:"badges"},h("span",{class:"b "+(d.puede_usar?"Regular":"Dañado")},d.puede_usar?"Puede seguir usándose":"No se puede usar"),d.prestamo_id?null:h("span",{class:"b pen"},"No es herramienta")),
       d.descripcion?h("div",{class:"note"},d.descripcion):null,
       h("div",{class:"sub"},"Reportado el "+fecha(d.creado))),
     h("div",{class:"acts"},h("button",{class:"btn sec",onclick:async()=>{ok(await sb.from("danos").update({puede_usar:!d.puede_usar}).eq("id",d.id));cargar()}},d.puede_usar?"Marcar como inutilizable":"Habilitar de nuevo (reparada)"),borrar("danos",d.id)));
 }
 const ver=url=>{const ov=h("div",{class:"ov big",onclick:()=>ov.remove()},h("img",{src:url,alt:"Foto"}));document.body.append(ov)};
 const thumb=url=>url?h("img",{class:"ph",src:url,alt:"Foto",onclick:()=>ver(url)}):h("div",{class:"ph"},"Sin foto");
-const enUso=it=>{const u=usos.find(x=>x.prestamo_id===it.id&&!x.devuelto);return u?h("span",{class:"b Regular"},"En uso: "+u.hermano):null};
+const enUso=it=>usos.filter(x=>x.prestamo_id===it.id&&!x.devuelto).map(u=>h("span",{class:"b Regular"},"En uso: "+u.hermano+((Number(u.cantidad)||1)>1?" ×"+u.cantidad:"")));
 
 function asignar(){
-  const libres=items.filter(i=>!i.devuelto&&disp(i)>0&&!usos.some(u=>u.prestamo_id===i.id&&!u.devuelto));
-  if(!libres.length)return sheet("Asignar herramienta",[h("p",{class:"sub"},"No hay herramientas disponibles para asignar (pueden estar en uso, dañadas o ya consumidas). Si falta alguna, primero registre el préstamo en «Prestadas».")],async()=>{},"Entendido");
+  const libres=items.filter(i=>!i.devuelto&&disp(i)>0);
+  if(!libres.length)return sheet("Asignar herramienta",[h("p",{class:"sub"},"No hay herramientas disponibles para asignar (pueden estar todas en uso o dañadas). Si falta alguna, primero registre el préstamo en «Prestadas».")],async()=>{},"Entendido");
   const her=h("select",{},libres.map(i=>h("option",{value:i.id},i.herramienta+" (de "+i.hermano+")"+(qty(i)>1?" · disp. "+disp(i):""))));
   const quien=h("input",{placeholder:"Hermano que la necesita",autocomplete:"off"});
-  sheet("Asignar herramienta",[field("Herramienta disponible",her),field("Hermano que la usa",quien)],async()=>{
+  const can=h("input",{type:"number",min:"1",value:"1",inputmode:"numeric"});const cw=field("Cantidad",can);
+  const cur=()=>libres.find(i=>i.id===her.value);
+  const upd=()=>{const d=disp(cur());can.max=d;if(Number(can.value)>d)can.value=d;cw.style.display=d>1?"":"none"};
+  her.addEventListener("change",upd);upd();
+  sheet("Asignar herramienta",[field("Herramienta disponible",her),cw,field("Hermano que la usa",quien)],async()=>{
     if(!quien.value.trim())throw new Error("Escriba qué hermano la usa.");
-    const it=libres.find(i=>i.id===her.value);
-    ok(await sb.from("usos").insert({prestamo_id:it.id,herramienta:it.herramienta,propietario:it.hermano,hermano:quien.value.trim()}));
+    const it=cur();const n=Math.max(1,parseInt(can.value)||1);
+    if(n>disp(it))throw new Error("Solo hay "+disp(it)+" disponibles.");
+    ok(await sb.from("usos").insert({prestamo_id:it.id,herramienta:it.herramienta,propietario:it.hermano,hermano:quien.value.trim(),cantidad:n}));
   },"Guardar");
 }
 function borrar(tabla,id){let armed=false;const b=h("button",{class:"btn del",onclick:async()=>{if(!armed){armed=true;b.textContent="¿Seguro? Toca de nuevo";return}ok(await sb.from(tabla).delete().eq("id",id));cargar()}},"Eliminar");return b}
+async function devolverUso(u,n){
+  const tot=Number(u.cantidad)||1;
+  if(n>=tot)return ok(await sb.from("usos").update({devuelto:true,entrega:ahora()}).eq("id",u.id));
+  ok(await sb.from("usos").insert({prestamo_id:u.prestamo_id,herramienta:u.herramienta,propietario:u.propietario,hermano:u.hermano,cantidad:n,salida:u.salida,devuelto:true,entrega:ahora()}));
+  ok(await sb.from("usos").update({cantidad:tot-n}).eq("id",u.id));
+}
+function entregar(u){
+  const tot=Number(u.cantidad)||1;
+  if(tot<=1){devolverUso(u,1).then(cargar);return}
+  const n=h("input",{type:"number",min:"1",max:tot,value:tot,inputmode:"numeric"});
+  sheet("Entregar de vuelta: "+u.herramienta,[h("p",{class:"sub"},u.hermano+" tiene "+tot+". Si entrega solo una parte, el resto sigue «En uso»."),field("¿Cuántas entrega?",n)],async()=>{
+    const v=parseInt(n.value);if(isNaN(v)||v<1||v>tot)throw new Error("Escriba un número entre 1 y "+tot+".");
+    await devolverUso(u,v);
+  },"Entregar");
+}
 function usoCard(u){
-  const pr=items.find(i=>i.id===u.prestamo_id);
+  const pr=items.find(i=>i.id===u.prestamo_id);const c=Number(u.cantidad)||1;
   return h("div",{class:"card"},thumb(pr&&pr.foto),
-    h("div",{},h("h3",{},pr?pr.herramienta:u.herramienta),h("div",{class:"sub"},"La usa: "+u.hermano),h("div",{class:"sub"},"Propietario: "+(pr?pr.hermano:u.propietario)),
+    h("div",{},h("h3",{},(pr?pr.herramienta:u.herramienta)+(c>1?" ×"+c:"")),h("div",{class:"sub"},"La usa: "+u.hermano),h("div",{class:"sub"},"Propietario: "+(pr?pr.hermano:u.propietario)),
       h("div",{class:"badges"},h("span",{class:"b "+(u.devuelto?"dev":"pen")},u.devuelto?"Entregada":"En uso")),
       h("div",{class:"sub"},"Salida: "+fecha(u.salida)+(u.devuelto?" · Entregada: "+fecha(u.entrega):""))),
-    h("div",{class:"acts"},u.devuelto?null:h("button",{class:"btn",onclick:async()=>{ok(await sb.from("usos").update({devuelto:true,entrega:ahora()}).eq("id",u.id));cargar()}},"Entregar de vuelta"),u.devuelto?null:h("button",{class:"btn sec",onclick:()=>danar(pr,u)},"Reportar daño"),borrar("usos",u.id)));
+    h("div",{class:"acts"},u.devuelto?null:h("button",{class:"btn",onclick:()=>entregar(u)},"Entregar de vuelta"),u.devuelto?null:h("button",{class:"btn sec",onclick:()=>danar(pr,u)},"Reportar daño"),borrar("usos",u.id)));
 }
 function card(it){
   return h("div",{class:"card"},thumb(it.foto),
     h("div",{},h("h3",{},it.herramienta+(qty(it)>1?" ×"+qty(it):"")),h("div",{class:"sub"},it.hermano+" · "+(it.congregacion||"")),
       it.telefono?h("div",{class:"sub"},h("a",{href:"tel:"+it.telefono.replace(/[^+\d]/g,"")},it.telefono)):null,
-      h("div",{class:"badges"},h("span",{class:"b "+it.estado},it.estado),h("span",{class:"b "+(fin(it)?"dev":"pen")},it.devuelto?"Devuelta":rest(it)<=0?"Consumida":"Prestada"),enUso(it),nu(it)>0?h("span",{class:"b Dañado"},nu(it)+" sin poder usarse"):null),
+      h("div",{class:"badges"},h("span",{class:"b "+it.estado},it.estado),h("span",{class:"b "+(fin(it)?"dev":"pen")},it.devuelto?"Devuelta":"Prestada"),enUso(it),nu(it)>0?h("span",{class:"b Dañado"},nu(it)+" sin poder usarse"):null),
       it.caracteristicas?h("div",{class:"note"},it.caracteristicas):null,
-      usada(it)?h("div",{class:"note"},"Usadas: "+usada(it)+" de "+qty(it)+(it.devuelto?"":" · Quedan "+rest(it))):null,
+      (!it.devuelto&&qty(it)>1)?h("div",{class:"note"},"Disponibles: "+disp(it)+" de "+qty(it)):null,
       h("div",{class:"sub"},"Recibida el "+fecha(it.creado))),
-    it.devuelto?h("div",{class:"ret"},it.foto_devolucion?thumb(it.foto_devolucion):null,h("div",{},"Devuelta el "+fecha(it.fecha_devolucion)+" · Estado: "+it.estado_devolucion+(usada(it)?" · Usadas: "+usada(it):""),it.notas_devolucion?h("div",{class:"sub"},it.notas_devolucion):null)):null,
-    h("div",{class:"acts"},fin(it)?null:h("button",{class:"btn",onclick:()=>devolver(it)},"Registrar devolución"),(!it.devuelto&&qty(it)>1)?h("button",{class:"btn sec",onclick:()=>usar(it)},"Registrar usados"):null,it.devuelto?null:h("button",{class:"btn sec",onclick:()=>danar(it)},"Reportar daño"),h("button",{class:"btn sec",onclick:()=>nuevo(it)},"Editar"),borrar("prestamos",it.id)));
+    it.devuelto?h("div",{class:"ret"},it.foto_devolucion?thumb(it.foto_devolucion):null,h("div",{},"Devuelta el "+fecha(it.fecha_devolucion)+" · Estado: "+it.estado_devolucion,it.notas_devolucion?h("div",{class:"sub"},it.notas_devolucion):null)):null,
+    h("div",{class:"acts"},it.devuelto?null:h("button",{class:"btn",onclick:()=>devolver(it)},"Registrar devolución"),it.devuelto?null:h("button",{class:"btn sec",onclick:()=>danar(it)},"Reportar daño"),h("button",{class:"btn sec",onclick:()=>nuevo(it)},"Editar"),borrar("prestamos",it.id)));
 }
 const LAB={obra:["Prestadas","Devueltas"],uso:["En uso","Entregadas"],danos:["Sin poder usarse","Aún utilizables"],lista:["Faltan","Completas"],hermanos:["Con pendientes","Sin pendientes"]};
 function reqRows(){
@@ -261,7 +271,7 @@ function porHermano(){
   const m=new Map();
   items.forEach(i=>{const k=norm(i.hermano);if(!m.has(k))m.set(k,{hermano:i.hermano,congregacion:i.congregacion,telefono:i.telefono,pend:[],nPend:0,nDev:0});
     const g=m.get(k);if(i.telefono)g.telefono=i.telefono;
-    if(i.devuelto)g.nDev+=rest(i);else if(rest(i)>0){g.nPend+=rest(i);g.pend.push(i.herramienta+(rest(i)>1?" ×"+rest(i):""))}});
+    if(i.devuelto)g.nDev+=qty(i);else{g.nPend+=qty(i);g.pend.push(i.herramienta+(qty(i)>1?" ×"+qty(i):""))}});
   return [...m.values()].map(g=>({...g,herramienta:g.pend.join(" "),devuelto:g.nPend===0})).sort((a,b)=>b.nPend-a.nPend);
 }
 function hermCard(g){
