@@ -108,7 +108,7 @@ function sheet(title,fields,onSave,okText){
 }
 const field=(label,el)=>h("div",{},h("label",{},label),el);
 function photoField(label){
-  const inp=h("input",{type:"file",accept:"image/*",capture:"environment"});const pv=h("img",{class:"prev",hidden:true});
+  const inp=h("input",{type:"file",accept:"image/*"});const pv=h("img",{class:"prev",hidden:true});
   inp.addEventListener("change",()=>{const f=inp.files[0];if(f){pv.src=URL.createObjectURL(f);pv.hidden=false}});
   return {el:field(label,h("div",{},inp,pv)),file:()=>inp.files[0]};
 }
